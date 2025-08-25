@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relaciones
+  wallets   Wallet[]
+  payments  Payment[]
+  
+  @@map("users")
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  address   String   @unique
+  network   String   // ethereum, polygon, etc.
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relaciones
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+  
+  @@map("wallets")
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  amount        String        // Usar String para manejar big numbers
+  currency      String        // ETH, USDC, etc.
+  status        PaymentStatus @default(PENDING)
+  txHash        String?       @unique
+  blockNumber   BigInt?
+  gasUsed       BigInt?
+  gasPrice      String?
+  network       String
+  fromAddress   String?
+  toAddress     String
+  userId        String
+  walletId      String?
+  metadata      Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  
+  // Relaciones
+  user          User          @relation(fields: [userId], references: [id])
+  wallet        Wallet?       @relation(fields: [walletId], references: [id])
+  
+  @@map("payments")
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  CONFIRMED
+  FAILED
+  CANCELLED
+}

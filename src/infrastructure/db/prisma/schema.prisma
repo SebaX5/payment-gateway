@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Merchant {
+  id         String    @id @default(cuid())
+  name       String
+  apiKeyHash String    @unique
+  webhookUrl String?
+  createdAt  DateTime  @default(now())
+  payments   Payment[]
+
+  @@map("merchants")
+}
+
+model Payment {
+  id             String   @id @default(cuid())
+  merchantId     String
+  chainId        Int
+  token          String
+  amount         Decimal  @db.Decimal(78, 0)
+  decimals       Int      @db.SmallInt
+  depositAddress String
+  status         String
+  txHash         String?
+  confirmations  Int      @default(0)
+  requiredConf   Int
+  expiresAt      DateTime
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+
+  @@index([depositAddress])
+  @@index([txHash])
+  @@index([status, merchantId])
+  @@map("payments")
+}
+
+model OutboxEvent {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  attempts    Int       @default(0)
+  nextRunAt   DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([processedAt, nextRunAt])
+  @@map("outbox_events")
+}
+
+model ChainConfig {
+  id                     Int      @id
+  rpcUrl                 String
+  requiredConfirmations  Int
+  nativeSymbol          String
+  allowedTokens         Json
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("chain_configs")
+}
